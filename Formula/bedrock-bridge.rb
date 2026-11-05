@@ -4,9 +4,9 @@ class BedrockBridge < Formula
   desc "Local proxy: Anthropic Messages API to Amazon Bedrock Converse API"
   homepage "https://github.com/prog893/bedrock-bridge"
   url "https://github.com/prog893/bedrock-bridge.git",
-      tag:      "v0.3.6",
-      revision: "973e4e966698d5b59c3262e1a9457f2096f7d94d"
-  version "0.3.6"
+      tag:      "v0.3.7",
+      revision: "646edbd72357911b3c4d9afa5f6d77988ee96df2"
+  version "0.3.7"
   license "MIT"
 
   depends_on "python@3.13"
