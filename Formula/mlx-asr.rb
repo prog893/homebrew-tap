@@ -458,12 +458,15 @@ class MlxAsr < Formula
 
       File.extname(path).match?(/\A\.(dylib|so)\z/)
     end
+    resigned = 0
     macho.each do |path|
       next if quiet_system "/usr/bin/codesign", "--verify", path
 
       system "/usr/bin/codesign", "--force", "--sign", "-", path
       odie "#{path} still fails codesign --verify" unless quiet_system "/usr/bin/codesign", "--verify", path
+      resigned += 1
     end
+    ohai "Checked #{macho.size} bundled libraries; re-signed #{resigned} that Homebrew's relocation had invalidated"
   end
 
   def caveats
