@@ -445,6 +445,27 @@ class MlxAsr < Formula
     end
   end
 
+  # Homebrew rewrites each bundled library's install name to its keg path after
+  # `install` returns, which invalidates the ad-hoc signature the wheel shipped with, and its own
+  # re-sign pass has been seen to leave some behind: on 0.4.0 all 18 libraries bundled with Pillow
+  # failed `codesign --verify`, and macOS kills any process that loads one ("Code Signature
+  # Invalid"). Only the Voxtral and Qwen3-ASR engines import Pillow, so the Whisper path hid it.
+  # Ad-hoc signing needs no developer certificate and `codesign` ships with macOS, so every user
+  # can do this. It runs in post_install because that is after Homebrew's own relocation.
+  def post_install
+    macho = Dir[libexec/"**/*"].select do |path|
+      next false unless File.file?(path) && !File.symlink?(path)
+
+      File.extname(path).match?(/\A\.(dylib|so)\z/)
+    end
+    macho.each do |path|
+      next if quiet_system "/usr/bin/codesign", "--verify", path
+
+      system "/usr/bin/codesign", "--force", "--sign", "-", path
+      odie "#{path} still fails codesign --verify" unless quiet_system "/usr/bin/codesign", "--verify", path
+    end
+  end
+
   def caveats
     <<~EOS
       Model weights are downloaded on first use (~1.5GB for the default) and
@@ -488,6 +509,14 @@ class MlxAsr < Formula
       from mlx_audio.stt.utils import MODEL_REMAPPING
       assert "qwen3_asr" in MODEL_REMAPPING, sorted(MODEL_REMAPPING)
     PYTHON
+
+    # Every bundled library must pass signature verification, not only the ones the engines
+    # above happen to import: Pillow is only loaded by Voxtral and Qwen3-ASR, and its libraries
+    # shipped broken on 0.4.0 without any test noticing.
+    libs = Dir[libexec/"**/*.{dylib,so}"].reject { |f| File.symlink?(f) }
+    refute_empty libs
+    libs.each { |f| assert quiet_system("/usr/bin/codesign", "--verify", f), "#{f} fails codesign --verify" }
+    system libexec/"bin/python", "-c", "import PIL.Image"
 
     # And that a synthetic WAV survives decode + SRT writing, model aside.
     (testpath/"cues.py").write <<~PYTHON
